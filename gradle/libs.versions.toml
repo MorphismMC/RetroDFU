@@ -1,6 +1,6 @@
 [versions]
 jspecify = "1.0.0"
-errorprone = "2.53.0"
+errorprone = "2.54.0"
 errorpronePlugin = "5.2.0"
 nullaway = "0.14.4"
 asm = "9.11.1"
