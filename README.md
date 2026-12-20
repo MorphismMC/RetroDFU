@@ -36,7 +36,7 @@ dependencies { implementation("net.morphismmc:retrodfu:11.0.22") }
 Run Gradle with JDK 25. Gradle downloads JDK 8 for the tests if needed.
 
 ```sh
-git clone --recurse-submodules https://github.com/morphismx/RetroDFU.git
+git clone --recurse-submodules https://github.com/MorphismMC/RetroDFU.git
 cd RetroDFU
 ./gradlew build
 ```

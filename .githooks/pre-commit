@@ -22,7 +22,7 @@ root=false
 plugin=false
 while IFS= read -r -d '' path; do
     [[ -f "$snapshot/$path" && ! -L "$snapshot/$path" ]] || continue
-    files+=("$path")
+    files+=(":(literal)$path")
     case "$path" in
         build-logic/*) plugin=true ;;
         *) root=true ;;
@@ -39,23 +39,13 @@ else
     "${gradle[@]}"
 fi
 
-# Apply the full patch to the index atomically. Only sync files still clean in the worktree.
 formatted_diff() {
-    GIT_INDEX_FILE="$tmp/index" git --literal-pathspecs --work-tree="$snapshot" diff \
+    GIT_INDEX_FILE="$tmp/index" git --work-tree="$snapshot" diff \
         --no-color --no-ext-diff --no-textconv --no-renames \
-        --binary --src-prefix=a/ --dst-prefix=b/ -- "$@"
+        --binary --src-prefix=a/ --dst-prefix=b/ -- "${files[@]}" "$@"
 }
-formatted_diff "${files[@]}" > "$tmp/index.patch"
+formatted_diff > "$tmp/index.patch"
 [[ -s "$tmp/index.patch" ]] || exit 0
-clean=()
-for path in "${files[@]}"; do
-    if git --literal-pathspecs diff --quiet -- "$path"; then
-        clean+=("$path")
-    fi
-done
-if (( ${#clean[@]} )); then
-    formatted_diff "${clean[@]}" > "$tmp/worktree.patch"
-fi
 if ! cmp -s "$tmp/index" "$index"; then
     echo "The index changed during formatting. Review staged changes and retry." >&2
     exit 1
@@ -66,6 +56,19 @@ if [[ ${index##*/} == next-index-*.lock ]]; then
     echo "Spotless formatted the selected files. Repeat the path-limited commit." >&2
     exit 1
 fi
+
+# Keep unstaged hunks intact, including edits made while Spotless was running.
+git diff --no-renames --name-only -z -- "${files[@]}" > "$tmp/unstaged"
+if [[ ! -s "$tmp/unstaged" ]]; then
+    git apply --index "$tmp/index.patch"
+    exit 0
+fi
+
+exclude=()
+while IFS= read -r -d '' path; do
+    exclude+=(":(exclude,literal)$path")
+done < "$tmp/unstaged"
+formatted_diff "${exclude[@]}" > "$tmp/worktree.patch"
 git apply --cached "$tmp/index.patch"
 if [[ -s "$tmp/worktree.patch" ]]; then
     git apply "$tmp/worktree.patch"

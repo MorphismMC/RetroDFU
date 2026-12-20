@@ -271,10 +271,11 @@ publishing {
             artifact(sourcesJar)
 
             pom {
+                val repository = "github.com/MorphismMC/RetroDFU"
                 name = "RetroDFU"
                 description =
                     "Mojang's DataFixerUpper (DFU), repackaged to run on Java 8 with Minecraft 1.7.10 and 1.12.2."
-                url = "https://github.com/morphismx/RetroDFU"
+                url = "https://$repository"
                 licenses {
                     license {
                         name = "MIT License"
@@ -282,9 +283,9 @@ publishing {
                     }
                 }
                 scm {
-                    url = "https://github.com/morphismx/RetroDFU"
-                    connection = "scm:git:https://github.com/morphismx/RetroDFU.git"
-                    developerConnection = "scm:git:ssh://git@github.com/morphismx/RetroDFU.git"
+                    url = "https://$repository"
+                    connection = "scm:git:https://$repository.git"
+                    developerConnection = "scm:git:ssh://git@$repository.git"
                 }
             }
         }

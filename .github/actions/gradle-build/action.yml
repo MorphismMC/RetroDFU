@@ -10,13 +10,9 @@ runs:
 
     - uses: gradle/actions/setup-gradle@v6
 
-    - name: Check build logic
-      shell: bash
-      run: ./gradlew :build-logic:check
-
     - name: Build and test RetroDFU
       shell: bash
-      run: ./gradlew build
+      run: ./gradlew :build-logic:check build
 
     - uses: actions/upload-artifact@v7
       with:
