@@ -2,7 +2,7 @@ JvmDowngrader java-api stubs (xyz.wagyourtail.jvmdg:jvmdowngrader-java-api)
 
 This jar shades a subset of the JvmDowngrader java-api stub classes
 (bytecode-rewritten and relocated under
-com/mojang/datafixers/shadow/jvmdg/xyz/wagyourtail/jvmdg/**) that emulate
+net/morphismmc/retrodfu/shadow/jvmdg/xyz/wagyourtail/jvmdg/**) that emulate
 Java 9+ JDK APIs on Java 8.
 
 JvmDowngrader is licensed under the GNU Lesser General Public License

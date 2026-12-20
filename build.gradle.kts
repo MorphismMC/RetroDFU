@@ -121,6 +121,13 @@ spotless {
 
 val taskGroup = "retrodfu"
 
+val projectLicense = copySpec {
+    from("LICENSE") {
+        into("META-INF/licenses")
+        rename { "LICENSE-retrodfu.txt" }
+    }
+}
+
 // patchJar reads main output directly, so the plain jar has no consumers.
 tasks.jar {
     enabled = false
@@ -134,6 +141,7 @@ val patchJar =
         stubClasses.from(sourceSets.main.get().output.classesDirs)
         archiveClassifier = "patched"
         from(sourceSets.main.get().output)
+        with(projectLicense)
     }
 
 tasks.named<DowngradeJar>("downgradeJar") {
@@ -163,6 +171,7 @@ val sourcesJar =
         archiveClassifier = "sources"
         from("upstream/src/main/java")
         from(sourceSets.main.get().allSource)
+        with(projectLicense)
     }
 
 // Each signature must stand alone so a newer game cannot mask a missing API.
