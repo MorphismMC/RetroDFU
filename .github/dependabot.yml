@@ -1,0 +1,33 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore(deps)
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # The wrapper tracks upstream, and the games supply these library versions.
+      - dependency-name: gradle-wrapper
+      - dependency-name: com.google.code.gson:gson
+      - dependency-name: com.google.guava:guava
+      - dependency-name: it.unimi.dsi:fastutil
+      - dependency-name: org.apache.logging.log4j:log4j-api
+      - dependency-name: org.apache.logging.log4j:log4j-core
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: ci(deps)
+    groups:
+      major-actions:
+        patterns: ["*"]
+        update-types: ["major"]

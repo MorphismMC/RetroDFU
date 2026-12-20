@@ -28,7 +28,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
-import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 
 public class FastutilCompatTest {
@@ -59,7 +58,7 @@ public class FastutilCompatTest {
         types.defaultReturnValue("missing");
         IntMapping function = new IntMapping() {
             @Override
-            public @Nullable String get(int key) {
+            public String get(int key) {
                 assertTrue(Thread.holdsLock(types));
                 return super.get(key);
             }
@@ -91,7 +90,7 @@ public class FastutilCompatTest {
         Int2ObjectMap<String> map = new Int2ObjectOpenHashMap<>();
         IntMapping function = new IntMapping() {
             @Override
-            public @Nullable String get(int key) {
+            public String get(int key) {
                 calls++;
                 return null;
             }
@@ -154,7 +153,7 @@ public class FastutilCompatTest {
         int calls;
 
         @Override
-        public @Nullable String get(int key) {
+        public String get(int key) {
             calls++;
             return "k" + key;
         }

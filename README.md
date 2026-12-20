@@ -21,13 +21,15 @@ Requires Java 8 or later.
 
 ## Usage
 
-Publish to Maven Local with `./gradlew publishToMavenLocal`, then add RetroDFU to your project.
-
+<!-- x-release-please-start-version -->
 ```kotlin
-repositories { mavenLocal() }
+repositories {
+    maven("https://repo.morphismmc.net/releases")
+}
 
-dependencies { implementation("net.morphismmc:retrodfu:<version>") }
+dependencies { implementation("net.morphismmc:retrodfu:11.0.22") }
 ```
+<!-- x-release-please-end -->
 
 ## Building
 

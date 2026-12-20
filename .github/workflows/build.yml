@@ -3,23 +3,67 @@ name: build
 on:
   push:
     branches: [main]
-  pull_request:
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      release-pending: ${{ steps.release.outputs.pending }}
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+
+      - uses: ./.github/actions/gradle-build
+
+      - name: Check for an unreleased DFU version
+        id: release
+        run: |
+          version=$(jq -er '."release-as"' release-please-config.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test -f "build/libs/retrodfu-$version.jar"
+          tag=$(git ls-remote --tags origin "refs/tags/v$version")
+          if [[ -z "$tag" ]]; then
+            echo "pending=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: build
+    if: needs.build.outputs.release-pending == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.release.outputs.tag_name }}
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  publish:
+    needs: release
+    if: needs.release.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ needs.release.outputs.tag }}
+          submodules: recursive
+          persist-credentials: false
 
       - uses: actions/setup-java@v6
         with:
@@ -28,27 +72,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Check build logic
-        run: ./gradlew :build-logic:check
-
-      - name: Build and test RetroDFU
-        run: ./gradlew build
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: retrodfu
-          path: |
-            build/libs/retrodfu-*.jar
-            !build/libs/retrodfu-*-*.jar
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload build reports on failure
-        uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: build-reports
-          path: |
-            build/reports/
-            build-logic/build/reports/
-          retention-days: 7
+      - name: Publish to MorphismMC
+        env:
+          MORPHISMMC_MAVEN_USERNAME: ${{ secrets.MORPHISMMC_MAVEN_USERNAME }}
+          MORPHISMMC_MAVEN_PASSWORD: ${{ secrets.MORPHISMMC_MAVEN_PASSWORD }}
+        run: ./gradlew --no-configuration-cache publishMavenJavaPublicationToMorphismMCRepository

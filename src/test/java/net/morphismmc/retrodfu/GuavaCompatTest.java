@@ -15,7 +15,6 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
-import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 
 public class GuavaCompatTest {
@@ -48,13 +47,11 @@ public class GuavaCompatTest {
     }
 
     @Test(expected = NullPointerException.class)
-    @SuppressWarnings("NullAway") // Exercise the collector's runtime null check.
     public void toImmutableMapRejectsNullKeys() {
         Stream.of("a").collect(GuavaCompat.toImmutableMap(s -> null, s -> s));
     }
 
     @Test(expected = NullPointerException.class)
-    @SuppressWarnings("NullAway") // Exercise the collector's runtime null check.
     public void toImmutableMapRejectsNullValues() {
         Stream.of("a").collect(GuavaCompat.toImmutableMap(s -> s, s -> null));
     }
@@ -98,7 +95,7 @@ public class GuavaCompatTest {
     @Test
     public void memoizeCachesNull() {
         AtomicInteger calls = new AtomicInteger();
-        Supplier<@Nullable Integer> supplier = GuavaCompat.memoize(() -> {
+        Supplier<Integer> supplier = GuavaCompat.memoize(() -> {
             calls.incrementAndGet();
             return null;
         });

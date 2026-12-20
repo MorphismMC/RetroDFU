@@ -1,0 +1,38 @@
+name: Build RetroDFU
+description: Check the Gradle plugin, build and test RetroDFU, and upload artifacts.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: 25
+
+    - uses: gradle/actions/setup-gradle@v6
+
+    - name: Check build logic
+      shell: bash
+      run: ./gradlew :build-logic:check
+
+    - name: Build and test RetroDFU
+      shell: bash
+      run: ./gradlew build
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: retrodfu
+        path: |
+          build/libs/retrodfu-*.jar
+          !build/libs/retrodfu-*-*.jar
+        if-no-files-found: error
+        retention-days: 14
+
+    - name: Upload build reports on failure
+      uses: actions/upload-artifact@v7
+      if: failure()
+      with:
+        name: build-reports
+        path: |
+          build/reports/
+          build-logic/build/reports/
+        retention-days: 7

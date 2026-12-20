@@ -13,7 +13,8 @@ Give each instruction once. Avoid filler introductions and cross-references that
   Foojay resolver can provision JDK 8 for the game tests. Included builds resolve toolchains independently.
 - `nix develop` supplies Git and both JDKs. `environment.yaml` uses the same locked shell for
   Devin Cloud initialization and submodule maintenance.
-- Set the DFU release in `build.gradle.kts` and project dependency versions in `gradle/libs.versions.toml`.
+- Set `release-as` in `release-please-config.json` for both Gradle and Release Please.
+  Set project dependency versions in `gradle/libs.versions.toml`.
   Get DFU's own dependencies from the included build.
 
 ## Development and verification
@@ -43,9 +44,8 @@ Run the narrowest relevant task while iterating. Run `./gradlew check :build-log
   `src/main/resources/META-INF/licenses/`. Compile main and unit tests against the oldest supported
   APIs (Gson 2.2.4, Guava 17, Log4j 2.0-beta9 and fastutil 7.1.0).
 - Keep game libraries out of the jar. Supply fastutil separately for Minecraft 1.7.10.
-- Error Prone and NullAway check `compileJava` and `compileTestJava` in JSpecify mode. Mark nullable
-  values and type bounds explicitly under `@NullMarked`. Keep JSpecify compile-only and analyzers
-  on the compiler path. Compile upstream tests separately.
+- Run Error Prone on main and project tests. Enable NullAway in JSpecify mode only for main.
+  Keep JSpecify compile-only and mark nullable values and type bounds explicitly under `@NullMarked`.
 - When upgrading DFU, verify that RecursiveTypeFamily and DataFixerUpper still use single-argument
   fastutil synchronized wrappers and lambdas defined for every key. The cache stubs lock the wrapper
   itself and skip the function's `containsKey`, which is abstract in fastutil 7.1.0.
@@ -96,8 +96,9 @@ Resolve test stubs from `jvmdowngrader-java-api:downgraded-8` on `retroTestRunti
    commit by comparing `src/main/java`.
 2. Run `git -C upstream fetch` and `git -C upstream checkout <commit>`. Update the submodule pin
    and root project version together. Recheck the game baselines against `upstream/build.gradle`.
-3. Run both builds' checks, then `./gradlew publishToMavenLocal`. Keep version numbers out of the READMEs.
+3. Run both builds' checks, then `./gradlew publishToMavenLocal`. Release Please updates the
+   dependency examples in both READMEs. Keep the POM description in sync with the English introduction.
 
-Publish `net.morphismmc:retrodfu:<version>` to Maven Local only. Include the final jar and the
+Publish `net.morphismmc:retrodfu:<version>` to MorphismMC from the release tag. Include the final jar and the
 sources jar with an empty dependency list and no Gradle module metadata. The sources jar includes
 project sources and upstream's pre-patch sources, so redirected calls still appear in their original form.

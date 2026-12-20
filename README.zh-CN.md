@@ -21,13 +21,15 @@ Minecraft 1.7.10 与 1.12.2 使用。
 
 ## 使用
 
-运行 `./gradlew publishToMavenLocal` 发布到本地 Maven 仓库，然后在项目中添加依赖。
-
+<!-- x-release-please-start-version -->
 ```kotlin
-repositories { mavenLocal() }
+repositories {
+    maven("https://repo.morphismmc.net/releases")
+}
 
-dependencies { implementation("net.morphismmc:retrodfu:<version>") }
+dependencies { implementation("net.morphismmc:retrodfu:11.0.22") }
 ```
+<!-- x-release-please-end -->
 
 ## 构建
 

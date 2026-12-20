@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import net.ltgt.gradle.errorprone.errorprone
 import net.morphismmc.retrodfu.task.PatchFiles
 import net.morphismmc.retrodfu.task.PatchJar
@@ -21,7 +22,9 @@ plugins {
 
 group = "net.morphismmc"
 
-version = "11.0.22"
+val releaseConfig = JsonSlurper().parse(file("release-please-config.json")) as Map<*, *>
+
+version = releaseConfig["release-as"] as String
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
@@ -54,7 +57,6 @@ val retroTestRuntime = configurations.create("retroTestRuntime") { isCanBeConsum
 
 dependencies {
     compileOnly(libs.jspecify)
-    testCompileOnly(libs.jspecify)
     errorprone(libs.errorprone)
     errorprone(libs.nullaway)
 
@@ -94,14 +96,17 @@ dependencies {
     signature(variantOf(libs.java18Signature) { artifactType("signature") })
 }
 
-tasks.withType<JavaCompile>().configureEach {
+tasks.compileJava {
     options.errorprone {
-        enabled = name != upstreamTest.compileJavaTaskName
         error("NullAway")
         option("NullAway:OnlyNullMarked", "true")
         option("NullAway:JSpecifyMode", "true")
     }
 }
+
+tasks.compileTestJava { options.errorprone.disable("NullAway") }
+
+tasks.named<JavaCompile>(upstreamTest.compileJavaTaskName) { options.errorprone.enabled = false }
 
 // Limit formatting to our sources so Spotless skips the upstream submodule.
 spotless {
@@ -240,6 +245,17 @@ val retroLanes = gameBaselines.map { (suffix, game) ->
 tasks.check { dependsOn(testUpstream, retroLanes) }
 
 publishing {
+    repositories {
+        maven {
+            name = "MorphismMC"
+            url = uri("https://repo.morphismmc.net/releases")
+            credentials {
+                username = providers.environmentVariable("MORPHISMMC_MAVEN_USERNAME").getOrElse("")
+                password = providers.environmentVariable("MORPHISMMC_MAVEN_PASSWORD").getOrElse("")
+            }
+        }
+    }
+
     publications {
         create<MavenPublication>("mavenJava") {
             artifact(shadeDowngradedApi)
@@ -248,7 +264,7 @@ publishing {
             pom {
                 name = "RetroDFU"
                 description =
-                    "Mojang's DataFixerUpper repackaged for Java 8 and Minecraft 1.7.10 / 1.12.2"
+                    "Mojang's DataFixerUpper (DFU), repackaged to run on Java 8 with Minecraft 1.7.10 and 1.12.2."
                 url = "https://github.com/morphismx/RetroDFU"
                 licenses {
                     license {
