@@ -22,34 +22,10 @@
       "minimumReleaseAge": "3 days"
     },
     {
-      "description": "Group OpenJavaFormat Gradle plugin and formatter updates",
-      "matchPackageNames": [
-        "dev.openjavaformat.java-format:dev.openjavaformat.java-format.gradle.plugin",
-        "openjavaformat/open-java-format"
-      ],
-      "groupName": "OpenJavaFormat"
-    },
-    {
       "description": "Require approval for major updates",
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true,
       "addLabels": ["major-update"]
-    }
-  ],
-  "customManagers": [
-    {
-      "customType": "regex",
-      "description": "Keep OpenJavaFormat formatter version synchronized",
-      "managerFilePatterns": [
-        "/^\\.open-java-format-version$/"
-      ],
-      "matchStrings": [
-        "(?<currentValue>\\d+\\.\\d+\\.\\d+)"
-      ],
-      "depNameTemplate": "open-java-format",
-      "packageNameTemplate": "openjavaformat/open-java-format",
-      "datasourceTemplate": "github-releases",
-      "versioningTemplate": "semver"
     }
   ]
 }

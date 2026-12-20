@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+targets=(':(glob)src/**/*.java' ':(glob)*.gradle.kts'
+         ':(glob)build-logic/src/**/*.kt' ':(glob)build-logic/*.gradle.kts')
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+snapshot="$tmp/staged"
+git diff --cached --no-renames --diff-filter=AMT --name-only -z -- "${targets[@]}" > "$tmp/paths"
+[[ -s "$tmp/paths" ]] || exit 0
+
+# A separate checkout keeps unstaged edits out of both Gradle and the commit.
+index=$(git rev-parse --path-format=absolute --git-path index)
+cp "$index" "$tmp/index"
+GIT_INDEX_FILE="$tmp/index" git checkout-index --all --prefix="$snapshot/"
+rmdir "$snapshot/upstream"
+ln -s "$PWD/upstream" "$snapshot/upstream"
+
+files=()
+tasks=()
+root=false
+plugin=false
+while IFS= read -r -d '' path; do
+    [[ -f "$snapshot/$path" && ! -L "$snapshot/$path" ]] || continue
+    files+=("$path")
+    case "$path" in
+        build-logic/*) plugin=true ;;
+        *) root=true ;;
+    esac
+done < "$tmp/paths"
+(( ${#files[@]} )) || exit 0
+if $root; then tasks+=(spotlessApply); fi
+if $plugin; then tasks+=(:build-logic:spotlessApply); fi
+
+gradle=("$snapshot/gradlew" --quiet --no-watch-fs -p "$snapshot" "${tasks[@]}")
+if [[ -z ${JAVA_HOME:-} ]] && ! command -v java >/dev/null && command -v nix >/dev/null; then
+    nix develop --no-update-lock-file --command "${gradle[@]}"
+else
+    "${gradle[@]}"
+fi
+
+# Apply the full patch to the index atomically. Only sync files still clean in the worktree.
+formatted_diff() {
+    GIT_INDEX_FILE="$tmp/index" git --literal-pathspecs --work-tree="$snapshot" diff \
+        --no-color --no-ext-diff --no-textconv --no-renames \
+        --binary --src-prefix=a/ --dst-prefix=b/ -- "$@"
+}
+formatted_diff "${files[@]}" > "$tmp/index.patch"
+[[ -s "$tmp/index.patch" ]] || exit 0
+clean=()
+for path in "${files[@]}"; do
+    if git --literal-pathspecs diff --quiet -- "$path"; then
+        clean+=("$path")
+    fi
+done
+if (( ${#clean[@]} )); then
+    formatted_diff "${clean[@]}" > "$tmp/worktree.patch"
+fi
+if ! cmp -s "$tmp/index" "$index"; then
+    echo "The index changed during formatting. Review staged changes and retry." >&2
+    exit 1
+fi
+# A path-limited commit discards the hook's temporary index and restores a second, stale copy.
+if [[ ${index##*/} == next-index-*.lock ]]; then
+    git apply "$tmp/index.patch"
+    echo "Spotless formatted the selected files. Repeat the path-limited commit." >&2
+    exit 1
+fi
+git apply --cached "$tmp/index.patch"
+if [[ -s "$tmp/worktree.patch" ]]; then
+    git apply "$tmp/worktree.patch"
+fi

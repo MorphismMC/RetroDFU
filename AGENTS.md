@@ -1,8 +1,9 @@
 # RetroDFU
 
-RetroDFU patches and downgrades Mojang's DataFixerUpper jar for Java 8 on Minecraft 1.7.10 and 1.12.2.
 Make compatibility changes in this repository. Keep `upstream/` pinned to the matching DFU commit.
-Update `README.md` and `README.zh-CN.md` together when requirements or behavior change.
+Write project files in idiomatic English. Keep the Simplified Chinese translation in
+`README.zh-CN.md` in sync with `README.md` when requirements or behavior change.
+Give each instruction once. Avoid filler introductions and cross-references that repeat a heading.
 
 ## Setup
 
@@ -28,9 +29,8 @@ Run the narrowest relevant task while iterating. Run `./gradlew check :build-log
 | `./gradlew :build-logic:check` | Plugin tests, validation, Spotless and detekt |
 | `./gradlew build` | Assemble the jar and run root checks |
 
-Format after editing code and again before committing. Keep `upstream/` outside Spotless and detekt.
-
-- Java uses open-java-format. Run `git add -N . && ./gradlew formatDiff` for changed lines.
+- Keep `upstream/` outside Spotless and detekt.
+- Java uses open-java-format. Use `./gradlew formatDiff` for changed lines during development.
 - Run `./gradlew spotlessApply` for Java and root Gradle scripts, and
   `./gradlew :build-logic:spotlessApply` for the included build. Kotlin uses ktfmt with `kotlinlangStyle`.
 - Document public API contracts such as `@Adapter` and `@Stub`. For implementation code, use
@@ -42,14 +42,10 @@ Format after editing code and again before committing. Keep `upstream/` outside 
 - Keep project classes in `net.morphismmc.retrodfu` and bundled licenses in
   `src/main/resources/META-INF/licenses/`. Compile main and unit tests against the oldest supported
   APIs (Gson 2.2.4, Guava 17, Log4j 2.0-beta9 and fastutil 7.1.0).
-- The games supply Guava 17 or 21. Minecraft 1.12.2 supplies fastutil 7.1.0. On 1.7.10 the
-  test lane and downstream users supply fastutil separately. Keep game libraries out of the jar.
+- Keep game libraries out of the jar. Supply fastutil separately for Minecraft 1.7.10.
 - Error Prone and NullAway check `compileJava` and `compileTestJava` in JSpecify mode. Mark nullable
   values and type bounds explicitly under `@NullMarked`. Keep JSpecify compile-only and analyzers
   on the compiler path. Compile upstream tests separately.
-- `Log4jCompat` maps SLF4J Logger and LoggerFactory to Log4j Logger and LogManager and adapts
-  fixed-arity info and warn calls to varargs. `GuavaCompat` and `FastutilCompat` bridge newer APIs.
-  `TestMapCompat` supplies the seven-pair ImmutableMap factory for upstream tests.
 - When upgrading DFU, verify that RecursiveTypeFamily and DataFixerUpper still use single-argument
   fastutil synchronized wrappers and lambdas defined for every key. The cache stubs lock the wrapper
   itself and skip the function's `containsKey`, which is abstract in fastutil 7.1.0.
@@ -92,7 +88,6 @@ Format after editing code and again before committing. Keep `upstream/` outside 
 For the Java 8 lanes, `testDowngrade` processes both test trees before `testPatch` writes
 `build/retrotest`. Apply downgraded test rules and import only type mappings from main.
 Resolve test stubs from `jvmdowngrader-java-api:downgraded-8` on `retroTestRuntime`.
-CI runs the included build's checks separately from the root build.
 
 ## Upgrades and publication
 

@@ -1,5 +1,5 @@
 name: Bug report
-description: Wrong classes, crashes, or missing methods at runtime or build time
+description: Report a build failure, crash, or compatibility issue
 title: "[Bug]: "
 labels: [bug]
 body:
@@ -23,8 +23,7 @@ body:
     id: deps
     attributes:
       label: Runtime dependency versions
-      description: guava / fastutil / gson / log4j — check your modpack or `gradle dependencies`
-      placeholder: e.g. guava 17.0, fastutil 7.1.0, gson 2.2.4
+      placeholder: Guava 17.0, fastutil 7.1.0, Gson 2.2.4, Log4j 2.0-beta9
     validations:
       required: true
 
@@ -32,7 +31,7 @@ body:
     id: what
     attributes:
       label: What happened
-      description: Exception, stack trace, and which codec / DataFixer call triggered it
+      description: Include the stack trace and the codec or DataFixer call that triggered it.
     validations:
       required: true
 
@@ -46,8 +45,7 @@ body:
   - type: textarea
     id: repro
     attributes:
-      label: Minimal repro
-      description: Code snippet or steps
+      label: Minimal code or steps to reproduce
       render: java
     validations:
       required: true
