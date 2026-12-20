@@ -39,38 +39,48 @@ val upstreamTest =
     sourceSets.create("upstreamTest") {
         java.srcDir("upstream/src/test/java")
     }
+val upstreamTestCompileOnly = configurations.named(upstreamTest.compileOnlyConfigurationName)
+val upstreamTestImplementation = configurations.named(upstreamTest.implementationConfigurationName)
+val upstreamTestRuntimeOnly = configurations.named(upstreamTest.runtimeOnlyConfigurationName)
 
-fun bucket(name: String) =
-    configurations.create(name) {
+fun ConfigurationContainer.nonTransitive(
+    name: String,
+    configure: Configuration.() -> Unit = {},
+) =
+    create(name) {
         isCanBeConsumed = false
         isTransitive = false
+        configure()
     }
 
-val patchTarget =
-    bucket("patchTarget").apply {
-        attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named<Usage>(Usage.JAVA_RUNTIME))
+val upstream =
+    configurations.nonTransitive("upstream") {
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named<Usage>(Usage.JAVA_RUNTIME))
+        }
     }
-val mc1122 = bucket("mc1122")
-val mc1710 = bucket("mc1710")
-val gameBaselines = mapOf("Mc1710" to mc1710, "Mc1122" to mc1122)
+
+val mc1710 = configurations.nonTransitive("mc1710")
+val mc1122 = configurations.nonTransitive("mc1122")
+val gameTargets = mapOf("Mc1710" to mc1710, "Mc1122" to mc1122)
 val retroTestRuntime = configurations.create("retroTestRuntime") { isCanBeConsumed = false }
 
 dependencies {
+    val dfu = "com.mojang:datafixerupper"
+
     compileOnly(libs.jspecify)
     errorprone(libs.errorprone)
     errorprone(libs.nullaway)
 
-    patchTarget("com.mojang:datafixerupper")
+    upstream(dfu)
 
     // Compile against the oldest supported APIs to catch incompatible calls.
-    implementation(libs.mc1710.gson)
-    implementation(libs.mc1710.guava)
-    implementation(libs.mc1710.log4j.api)
-    implementation(libs.mc1122.fastutil)
+    implementation(libs.bundles.mc1710)
 
-    add(upstreamTest.implementationConfigurationName, "com.mojang:datafixerupper")
-    add(upstreamTest.implementationConfigurationName, libs.junit)
-    add(upstreamTest.runtimeOnlyConfigurationName, libs.slf4j.simple)
+    upstreamTestCompileOnly(sourceSets.main.get().output)
+    upstreamTestImplementation(dfu)
+    upstreamTestImplementation(libs.junit)
+    upstreamTestRuntimeOnly(libs.slf4j.simple)
 
     testImplementation(libs.junit)
 
@@ -80,23 +90,17 @@ dependencies {
         isTransitive = false
     }
 
-    mc1122(libs.mc1122.gson)
-    mc1122(libs.mc1122.guava)
-    mc1122(libs.mc1122.log4j.api)
-    mc1122(libs.mc1122.log4j.core)
-    mc1122(libs.mc1122.fastutil)
-
-    mc1710(libs.mc1710.gson)
-    mc1710(libs.mc1710.guava)
-    mc1710(libs.mc1710.log4j.api)
+    mc1710(libs.bundles.mc1710)
     mc1710(libs.mc1710.log4j.core)
-    // Minecraft 1.7.10 ships without fastutil.
-    mc1710(libs.mc1122.fastutil)
+
+    mc1122(libs.bundles.mc1122)
+    mc1122(libs.mc1122.log4j.core)
 
     signature(variantOf(libs.java18Signature) { artifactType("signature") })
 }
 
 tasks.compileJava {
+    options.release = 8
     options.errorprone {
         error("NullAway")
         option("NullAway:OnlyNullMarked", "true")
@@ -104,7 +108,10 @@ tasks.compileJava {
     }
 }
 
-tasks.compileTestJava { options.errorprone.disable("NullAway") }
+tasks.compileTestJava {
+    options.release = 8
+    options.errorprone.disable("NullAway")
+}
 
 tasks.named<JavaCompile>(upstreamTest.compileJavaTaskName) { options.errorprone.enabled = false }
 
@@ -133,21 +140,24 @@ tasks.jar {
     enabled = false
 }
 
+val mainOutput = sourceSets.main.map { it.output }
+val mainClasses = mainOutput.map { it.classesDirs }
+
 val patchJar =
     tasks.register<PatchJar>("patchJar") {
         group = taskGroup
-        description = "Patches the upstream jar with ASM and merges in the compat classes"
-        inputFile.fileProvider(patchTarget.elements.map { it.single().asFile })
-        stubClasses.from(sourceSets.main.get().output.classesDirs)
+        description = "Patches the upstream DFU jar"
+        inputFile.fileProvider(upstream.elements.map { it.single().asFile })
+        mappingClasses.from(mainClasses)
+        reportFile = layout.buildDirectory.file("reports/retrodfu/$name.txt")
         archiveClassifier = "patched"
-        from(sourceSets.main.get().output)
+        from(mainOutput)
         with(projectLicense)
     }
 
 tasks.named<DowngradeJar>("downgradeJar") {
     group = taskGroup
-    description =
-        "Downgrades the patched jar to Java 8 bytecode, rewriting newer JDK API calls to JvmDG stubs"
+    description = "Downgrades the patched jar to Java 8"
     inputFile = patchJar.flatMap { it.archiveFile }
     classpath = sourceSets.main.get().compileClasspath
     archiveClassifier = "downgraded"
@@ -156,28 +166,18 @@ tasks.named<DowngradeJar>("downgradeJar") {
 val shadeDowngradedApi =
     tasks.named<ShadeJar>("shadeDowngradedApi") {
         group = taskGroup
-        description =
-            "Shades the used JvmDG api stubs into the jar under net/morphismmc/retrodfu/shadow/jvmdg"
+        description = "Bundles the required JvmDG stubs"
         shadePath = "net/morphismmc/retrodfu/shadow/jvmdg/"
         archiveClassifier = ""
     }
 
 tasks.assemble { dependsOn(shadeDowngradedApi) }
 
-val sourcesJar =
-    tasks.register<Jar>("sourcesJar") {
-        group = taskGroup
-        description = "Sources jar: upstream DFU sources plus our patch classes"
-        archiveClassifier = "sources"
-        from("upstream/src/main/java")
-        from(sourceSets.main.get().allSource)
-        with(projectLicense)
-    }
-
 // Each signature must stand alone so a newer game cannot mask a missing API.
-val gameSignatures = gameBaselines.map { (suffix, game) ->
+val gameSignatures = gameTargets.map { (suffix, game) ->
     tasks
         .register<BuildSignatureTask>("animalsnifferSignature$suffix") {
+            description = "Builds an API signature for Java 8 and ${game.name} dependencies"
             signatures(configurations.signature.get())
             files(game)
         }
@@ -192,7 +192,6 @@ animalsniffer {
 }
 
 tasks.named<AnimalSniffer>("animalsnifferMain") {
-    dependsOn(shadeDowngradedApi)
     setSource(zipTree(shadeDowngradedApi.flatMap { it.archiveFile }))
     include("**/*.class")
     // Classpath entries would exempt game APIs from signature checks.
@@ -203,61 +202,78 @@ tasks.withType<Test>().configureEach {
     useJUnit()
     testLogging {
         events(TestLogEvent.FAILED, TestLogEvent.SKIPPED)
-        showExceptions = true
     }
 }
-
-val testTrees = listOf(sourceSets.test.get(), upstreamTest)
-val testDowngrade =
-    tasks.register<DowngradeFiles>("testDowngrade") {
-        group = taskGroup
-        description = "Downgrades the test classes to Java 8 bytecode"
-        inputCollection = files(testTrees.map { it.output })
-        classpath = files(testTrees.map { it.compileClasspath })
-        // DowngradeFiles skips output declarations for input roots missing at configuration time.
-        testTrees.forEach { outputs.dir(temporaryDir.resolve(it.name)) }
-    }
-
-val testPatch =
-    tasks.register<PatchFiles>("testPatch") {
-        group = taskGroup
-        description = "Applies the same patch rules to the test classes"
-        inputDirs.from(testDowngrade)
-        adapterClasses.from(sourceSets.main.get().output.classesDirs)
-        outputDir = layout.buildDirectory.dir("retrotest")
-    }
 
 val testUpstream =
     tasks.register<Test>("testUpstream") {
         group = taskGroup
-        description =
-            "Runs upstream's CodecTests and RoundtripTest on JDK 25 against the unmodified upstream jar"
+        description = "Runs the original DFU test suite on JDK 25"
         testClassesDirs = upstreamTest.output.classesDirs
         classpath = upstreamTest.runtimeClasspath
-        shouldRunAfter("test")
+        shouldRunAfter(tasks.test)
+    }
+
+tasks.check { dependsOn(testUpstream) }
+
+val downgradeTestClasses =
+    tasks.register<DowngradeFiles>("downgradeTestClasses") {
+        group = taskGroup
+        description = "Downgrades upstream tests to Java 8"
+        inputCollection = files(upstreamTest.output.classesDirs)
+        classpath = upstreamTest.compileClasspath
+        // JvmDG skips output declarations for input directories missing during configuration.
+        outputs.dir(temporaryDir.resolve(upstreamTest.name))
+    }
+
+val patchTestClasses =
+    tasks.register<PatchFiles>("patchTestClasses") {
+        group = taskGroup
+        description = "Applies compatibility mappings to upstream tests"
+        inputDirs.from(downgradeTestClasses)
+        mappingClasses.from(mainClasses, downgradeTestClasses)
+        reportFile = layout.buildDirectory.file("reports/retrodfu/$name.txt")
+        outputDir = layout.buildDirectory.dir("retrotest")
     }
 
 val java8Launcher = javaToolchains.launcherFor {
     languageVersion = JavaLanguageVersion.of(8)
 }
-val retroLanes = gameBaselines.map { (suffix, game) ->
-    tasks.register<Test>("test$suffix") {
-        group = taskGroup
-        description = "Runs the downgraded suite on Java 8 with ${game.name} dependencies"
-        javaLauncher = java8Launcher
-        testClassesDirs = files(testPatch)
-        classpath = files(game, testPatch, shadeDowngradedApi, retroTestRuntime)
-        shouldRunAfter("test")
-    }
+
+tasks.test { javaLauncher = java8Launcher }
+
+gameTargets.forEach { (suffix, game) ->
+    val gameTest =
+        tasks.register<Test>("test$suffix") {
+            group = taskGroup
+            description = "Runs tests on Java 8 with ${game.name} dependencies"
+            javaLauncher = java8Launcher
+            testClassesDirs =
+                files(
+                    sourceSets.test.get().output.classesDirs,
+                    patchTestClasses.flatMap { it.outputDir },
+                )
+            classpath = files(game, testClassesDirs, shadeDowngradedApi, retroTestRuntime)
+            shouldRunAfter(tasks.test)
+        }
+
+    tasks.check { dependsOn(gameTest) }
 }
 
-tasks.check { dependsOn(testUpstream, retroLanes) }
+val sourcesJar =
+    tasks.register<Jar>("sourcesJar") {
+        group = taskGroup
+        description = "Packages RetroDFU and upstream DFU sources"
+        archiveClassifier = "sources"
+        from("upstream/src/main/java")
+        from(sourceSets.main.get().allSource)
+        with(projectLicense)
+    }
 
 publishing {
     repositories {
-        maven {
+        maven("https://repo.morphismmc.net/releases") {
             name = "MorphismMC"
-            url = uri("https://repo.morphismmc.net/releases")
             credentials {
                 username = providers.environmentVariable("MORPHISMMC_MAVEN_USERNAME").getOrElse("")
                 password = providers.environmentVariable("MORPHISMMC_MAVEN_PASSWORD").getOrElse("")

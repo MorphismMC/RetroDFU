@@ -23,9 +23,6 @@ To format the whole project, run `./gradlew spotlessApply :build-logic:spotlessA
 ./gradlew :build-logic:check build
 ```
 
-CI runs both builds, including Spotless checks, on pull requests and pushes to `main`.
-Update both READMEs when user-facing behavior changes.
-
 ## Releases
 
 Use Conventional Commits for changes that belong in the changelog. For a DFU upgrade, use

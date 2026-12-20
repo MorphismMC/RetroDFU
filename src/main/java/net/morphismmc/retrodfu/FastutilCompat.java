@@ -126,7 +126,8 @@ public final class FastutilCompat {
     @Stub(staticOwner = Object2ObjectMaps.class)
     public static <K, V> ObjectIterable<Object2ObjectMap.Entry<K, V>> fastIterable(Object2ObjectMap<K, V> map) {
         ObjectSet<Object2ObjectMap.Entry<K, V>> entries = map.object2ObjectEntrySet();
-        if (entries instanceof Object2ObjectMap.FastEntrySet<K, V> fast) {
+        if (entries instanceof Object2ObjectMap.FastEntrySet) {
+            Object2ObjectMap.FastEntrySet<K, V> fast = (Object2ObjectMap.FastEntrySet<K, V>) entries;
             return fast::fastIterator;
         }
         return entries;

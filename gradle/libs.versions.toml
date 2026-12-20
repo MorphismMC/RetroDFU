@@ -12,7 +12,7 @@ openjavaformat = "21.1.4"
 animalsniffer = "2.0.1"
 java18Signature = "1.0"
 junit = "4.13.2"
-slf4j = "2.0.9" # slf4j-simple for the JDK-native test lane only
+slf4j = "2.0.9"
 
 mc1710-gson = "2.2.4"
 mc1710-guava = "17.0"
@@ -20,7 +20,7 @@ mc1710-log4j = "2.0-beta9"
 mc1122-gson = "2.8.0"
 mc1122-guava = "21.0"
 mc1122-log4j = "2.8.1"
-mc1122-fastutil = "7.1.0" # 1.12.2 ships it; 1.7.10 ships none — the floor downstreams must supply
+mc1122-fastutil = "7.1.0"
 
 [libraries]
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
@@ -47,6 +47,20 @@ mc1122-guava = { module = "com.google.guava:guava", version.ref = "mc1122-guava"
 mc1122-log4j-api = { module = "org.apache.logging.log4j:log4j-api", version.ref = "mc1122-log4j" }
 mc1122-log4j-core = { module = "org.apache.logging.log4j:log4j-core", version.ref = "mc1122-log4j" }
 mc1122-fastutil = { module = "it.unimi.dsi:fastutil", version.ref = "mc1122-fastutil" }
+
+[bundles]
+mc1710 = [
+    "mc1710-gson",
+    "mc1710-guava",
+    "mc1710-log4j-api",
+    "mc1122-fastutil", # Minecraft 1.7.10 ships without fastutil.
+]
+mc1122 = [
+    "mc1122-gson",
+    "mc1122-guava",
+    "mc1122-log4j-api",
+    "mc1122-fastutil",
+]
 
 [plugins]
 animalsniffer = { id = "ru.vyarus.animalsniffer", version.ref = "animalsniffer" }

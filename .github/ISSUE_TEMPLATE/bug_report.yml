@@ -39,8 +39,6 @@ body:
     id: expected
     attributes:
       label: What you expected
-    validations:
-      required: false
 
   - type: textarea
     id: repro

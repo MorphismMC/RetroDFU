@@ -5,7 +5,7 @@
   "include-component-in-tag": false,
   "packages": {
     ".": {
-      "extra-files": ["README.md", "README.zh-CN.md"]
+      "extra-files": ["README.md"]
     }
   }
 }

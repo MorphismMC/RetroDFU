@@ -1,8 +1,5 @@
 package net.morphismmc.retrodfu.task
 
-import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
 import java.util.jar.JarFile
 import javax.inject.Inject
 import net.morphismmc.retrodfu.ClassPatcher
@@ -12,9 +9,9 @@ import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
-import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.bundling.Jar
 
 @CacheableTask
@@ -25,36 +22,26 @@ abstract class PatchJar : Jar() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val inputFile: RegularFileProperty
 
+    @get:OutputFile abstract val reportFile: RegularFileProperty
+
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val stubClasses: ConfigurableFileCollection
+    abstract val mappingClasses: ConfigurableFileCollection
 
-    @TaskAction
-    fun run() {
-        val tempOutput = tempFile("patchedInput.jar")
-        if (tempOutput.exists() && !tempOutput.delete()) {
-            throw IOException("Failed to delete existing temp output file: $tempOutput")
+    override fun copy() {
+        val patched = temporaryDir.resolve("patchedInput.jar")
+        val report = ClassPatcher(mappingClasses.files).patchJar(inputFile.get().asFile, patched)
+
+        JarFile(patched).use { jar ->
+            val entry = jar.getJarEntry(JarFile.MANIFEST_NAME) ?: return@use
+            val inputManifest = temporaryDir.resolve("input-manifest.MF")
+            jar.getInputStream(entry).use { inputManifest.writeBytes(it.readBytes()) }
+            manifest.from(inputManifest)
         }
 
-        ClassPatcher(stubClasses.files).patchJar(inputFile.get().asFile, tempOutput)
-
-        JarFile(tempOutput).use { jf ->
-            val mf = jf.getJarEntry("META-INF/MANIFEST.MF")
-            if (mf != null) {
-                val tmp = tempFile("input-manifest.MF")
-                jf.getInputStream(mf).use { input ->
-                    FileOutputStream(tmp).use { input.copyTo(it) }
-                }
-                manifest.from(tmp)
-            }
-        }
-
-        exclude("META-INF/MANIFEST.MF")
-        exclude("META-INF/versions/**")
-        exclude("module-info.class")
-        from(archiveOps.zipTree(tempOutput))
-        copy()
+        exclude(JarFile.MANIFEST_NAME, "META-INF/versions/**", "module-info.class")
+        from(archiveOps.zipTree(patched))
+        super.copy()
+        report.writeTo(reportFile.get().asFile)
     }
-
-    private fun tempFile(name: String) = File(temporaryDir, name)
 }

@@ -1,8 +1,7 @@
 # RetroDFU
 
 Make compatibility changes in this repository. Keep `upstream/` pinned to the matching DFU commit.
-Write project files in idiomatic English. Keep the Simplified Chinese translation in
-`README.zh-CN.md` in sync with `README.md` when requirements or behavior change.
+Write project files in idiomatic English. Update `README.md` when requirements or behavior change.
 Give each instruction once. Avoid filler introductions and cross-references that repeat a heading.
 
 ## Setup
@@ -23,7 +22,7 @@ Run the narrowest relevant task while iterating. Run `./gradlew check :build-log
 
 | Command | Purpose |
 | --- | --- |
-| `./gradlew test --tests '*GuavaCompatTest'` | One compatibility suite on JDK 25 |
+| `./gradlew test --tests '*GuavaCompatTest'` | One compatibility suite on Java 8 |
 | `./gradlew testMc1122 --tests '*RoundtripTest'` | One upstream suite on Java 8 |
 | `./gradlew -p build-logic test` | ClassPatcher unit tests |
 | `./gradlew animalsnifferMain` | Verify the final jar against both games after patcher or API changes |
@@ -50,26 +49,30 @@ Run the narrowest relevant task while iterating. Run `./gradlew check :build-log
   fastutil synchronized wrappers and lambdas defined for every key. The cache stubs lock the wrapper
   itself and skip the function's `containsKey`, which is abstract in fastutil 7.1.0.
 
-## Patch rules and build logic
+## Patch mappings and build logic
 
 - `build-logic/` uses the Kotlin DSL plugin's embedded Kotlin. `RetroDFUPlugin` exposes `PatchJar`
   and `PatchFiles`. Register tasks and configure third-party plugins in the root build script.
   Keep task names aligned with their Kotlin variables. Declare inputs and outputs for both Gradle caches.
-- `ClassPatcher` reads CLASS-retained annotations with ASM. Declare repeatable
+- `ClassPatcher` reuses `PatchMappings` across runs. Create a fresh `ClassTransform` and
+  `PatchReport` for each jar or directory batch to keep counts independent.
+- `PatchMappings` reads CLASS-retained annotations with ASM. Declare repeatable
   `@Adapter(from = "source.BinaryName", to = Target.class)` on a compatibility class. Use `$` for
   nested types. Apply each exact type mapping once with ClassRemapper before matching calls.
 - Declare `@Stub` methods against the replacement types. Stubs must be public static methods in
   public classes. Keep internal helpers private or package-private. Instance stubs take the receiver
   first to preserve the operand stack and frames. Static calls require `staticOwner`.
 - Match direct calls by invocation kind, literal owner, name and erased descriptor. Use `name`
-  for an alias and `within` for a single binary caller name. Allow one rule per original signature.
+  for an alias and `within` for a single binary caller name. Allow one mapping per original signature.
   Review method handles and subtype calls separately when Animal Sniffer flags them.
-- Local rules must match on every run. Shared adapters may go unused. Keep local and shared rule
-  inputs relative-path sensitive so annotation edits invalidate cached outputs.
+- Report all mappings, including zero matches, in `build/reports/retrodfu/`. Unused mappings
+  are informational. Reject invalid or duplicate declarations. Use relative path sensitivity
+  for all mapping inputs so annotation edits invalidate cached outputs.
 
 ## Jar and test pipelines
 
-1. `patchJar` applies main rules to the raw upstream jar, then merges project classes and licenses.
+1. Compile `main` and `test` with `--release 8`. `patchJar` applies main mappings to the raw
+   upstream jar, then merges project classes and licenses.
 2. `downgradeJar` takes the patched jar as its input. JvmDG lowers class version 69 to 52
    and rewrites newer JDK calls. Keep references to `org/slf4j`, `java/lang/Record`,
    `java/lang/runtime/` and `StringConcatFactory` out of the final bytecode.
@@ -81,12 +84,14 @@ Run the narrowest relevant task while iterating. Run `./gradlew check :build-log
 
 | Root test task | Runtime and coverage |
 | --- | --- |
-| `test` | JDK 25, project tests against main output and the oldest dependencies |
+| `test` | Java 8, project tests against main output and the oldest dependencies |
 | `testUpstream` | JDK 25 control, upstream CodecTests and RoundtripTest against the original jar |
 | `testMc1710`, `testMc1122` | Java 8, both suites against the final jar and each game's libraries |
 
-For the Java 8 lanes, `testDowngrade` processes both test trees before `testPatch` writes
-`build/retrotest`. Apply downgraded test rules and import only type mappings from main.
+Compile `src/upstreamTest/java` alongside the upstream tests on JDK 25. For the game tests,
+`downgradeTestClasses` processes only `upstreamTest` before `patchTestClasses` writes
+`build/retrotest`. Apply adapters and stubs from both main and the downgraded upstream tests.
+Load project tests directly from the Java 8 test output.
 Resolve test stubs from `jvmdowngrader-java-api:downgraded-8` on `retroTestRuntime`.
 
 ## Upgrades and publication
@@ -95,9 +100,9 @@ Resolve test stubs from `jvmdowngrader-java-api:downgraded-8` on `retroTestRunti
    `com.mojang:datafixerupper` in its libraries. Match the release sources jar to an upstream
    commit by comparing `src/main/java`.
 2. Run `git -C upstream fetch` and `git -C upstream checkout <commit>`. Update the submodule pin
-   and root project version together. Recheck the game baselines against `upstream/build.gradle`.
+   and root project version together. Recheck the dependencies for each game target against `upstream/build.gradle`.
 3. Run both builds' checks, then `./gradlew publishToMavenLocal`. Release Please updates the
-   dependency examples in both READMEs. Keep the POM description in sync with the English introduction.
+   dependency example in `README.md`. Keep the POM description in sync with the README introduction.
 
 Publish `net.morphismmc:retrodfu:<version>` to MorphismMC from the release tag. Include the final jar and the
 sources jar with an empty dependency list and no Gradle module metadata. The sources jar includes

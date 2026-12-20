@@ -1,7 +1,5 @@
 # RetroDFU
 
-English | [简体中文](README.zh-CN.md)
-
 Mojang's [DataFixerUpper](https://github.com/Mojang/DataFixerUpper) (DFU), repackaged to run on Java 8 with Minecraft
 1.7.10 and 1.12.2.
 
@@ -43,8 +41,13 @@ cd RetroDFU
 
 For an existing clone, run `git submodule update --init` to fetch DFU.
 
-The build writes `build/libs/retrodfu-<version>.jar` and runs DFU's `CodecTests` and
+The build writes `build/libs/retrodfu-<version>.jar`. RetroDFU's main and test sources compile
+with `--release 8`. The build runs the unit tests and DFU's downgraded `CodecTests` and
 `RoundtripTest` on Java 8 with each game's dependencies.
+
+The downgraded upstream tests use adapters and stubs from both `main` and `upstreamTest`.
+When upgrading DFU, review the match counts in `build/reports/retrodfu/patchJar.txt` and
+`build/reports/retrodfu/patchTestClasses.txt` for unused mappings.
 
 ## How it works
 

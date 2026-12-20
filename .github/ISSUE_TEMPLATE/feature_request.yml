@@ -14,12 +14,8 @@ body:
     id: solution
     attributes:
       label: Proposed solution
-    validations:
-      required: false
 
   - type: textarea
     id: alternatives
     attributes:
       label: Alternatives considered
-    validations:
-      required: false
