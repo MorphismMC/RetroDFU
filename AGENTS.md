@@ -101,7 +101,9 @@ Resolve test stubs from `jvmdowngrader-java-api:downgraded-8` on `retroTestRunti
    commit by comparing `src/main/java`.
 2. Run `git -C upstream fetch` and `git -C upstream checkout <commit>`. Update the submodule pin
    and root project version together. Recheck the dependencies for each game target against `upstream/build.gradle`.
-3. Run both builds' checks, then `./gradlew publishToMavenLocal`. Release Please updates the
+3. Run both builds' checks. Review the match counts in `build/reports/retrodfu/patchJar.txt` and
+   `build/reports/retrodfu/patchTestClasses.txt` before removing unused mappings.
+4. Run `./gradlew publishToMavenLocal`. Release Please updates the
    dependency example in `README.md`. Keep the POM description in sync with the README introduction.
 
 Publish `net.morphismmc:retrodfu:<version>` to MorphismMC from the release tag. Include the final jar and the
