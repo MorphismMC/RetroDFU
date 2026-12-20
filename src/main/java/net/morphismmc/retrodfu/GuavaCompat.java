@@ -1,3 +1,9 @@
+/*
+ * Portions of this file derive from Guava (https://github.com/google/guava),
+ * copyright The Guava Authors, licensed under the Apache License, Version 2.0
+ * (see META-INF/licenses/LICENSE-guava.txt).
+ */
+
 package net.morphismmc.retrodfu;
 
 import com.google.common.base.Supplier;

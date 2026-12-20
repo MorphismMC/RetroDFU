@@ -71,6 +71,7 @@ RetroDFU is released under the [MIT License](LICENSE). The jar also bundles:
 
 - DataFixerUpper (MIT)
 - JvmDowngrader `java-api` stubs (LGPL 2.1)
+- Compatibility code derived from Guava and fastutil (Apache 2.0)
 
 The corresponding license texts are in `META-INF/licenses/` inside the jar.
 

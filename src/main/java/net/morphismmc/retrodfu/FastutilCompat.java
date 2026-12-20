@@ -1,3 +1,9 @@
+/*
+ * Portions of this file derive from fastutil (https://github.com/vigna/fastutil),
+ * copyright Sebastiano Vigna, licensed under the Apache License, Version 2.0
+ * (see META-INF/licenses/LICENSE-fastutil.txt).
+ */
+
 package net.morphismmc.retrodfu;
 
 import it.unimi.dsi.fastutil.ints.*;

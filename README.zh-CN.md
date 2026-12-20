@@ -69,6 +69,7 @@ RetroDFU 以 [MIT 许可证](LICENSE)发布。jar 中还包含：
 
 - DataFixerUpper（MIT）
 - JvmDowngrader 的 `java-api` 桩代码（LGPL 2.1）
+- 派生自 Guava 和 fastutil 的兼容代码（Apache 2.0）
 
 相应的许可证文本位于 jar 的 `META-INF/licenses/` 目录。
 
