@@ -28,7 +28,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Build — jar, scanJar/checkSignature gates, all test lanes
+      - name: Check build logic
+        run: ./gradlew :build-logic:check
+
+      - name: Build and test RetroDFU
         run: ./gradlew build
 
       - uses: actions/upload-artifact@v7

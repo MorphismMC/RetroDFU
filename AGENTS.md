@@ -4,9 +4,7 @@ RetroDFU repackages Mojang's DataFixerUpper to run on Java 8 with Minecraft 1.7.
 patches and downgrades the upstream jar rather than forking it. Maintainer notes below; user-facing docs are
 in `README.md` and `README.zh-CN.md`, keep the two in sync.
 
-Area notes: `src/AGENTS.md` covers the shipped sources (compat classes, ClassTransform
-transformers, unit tests); `build-logic/AGENTS.md` covers the included build (`ClassPatcher`, task types,
-`ClassScanner` internals).
+Area notes: `src/AGENTS.md` covers the shipped sources (compat classes and unit tests); `build-logic/AGENTS.md` covers the included build (`ClassPatcher`, task types).
 
 ## Environment
 
@@ -20,95 +18,100 @@ transformers, unit tests); `build-logic/AGENTS.md` covers the included build (`C
   never hand-copy them.
 - `upstream/` is a git submodule for Mojang/DataFixerUpper, pinned to the commit matching the project version.
   `includeBuild("upstream")` makes its project substitute `com.mojang:datafixerupper` wherever the build requests it,
-  so the input jar, the downgrade classpath and the test lanes all consume the jar it builds from source. Its test tree
-  is compiled in place (`sourceSets.test` reads `upstream/src/test/java`) — nothing is vendored, and `check` needs no
+  so the patch input and the upstream test lane both consume the jar it builds from source. Its test tree
+  is compiled in place (`sourceSets.upstreamTest` reads `upstream/src/test/java`) — nothing is vendored, and `check` needs no
   network for upstream. A fresh clone needs `git submodule update --init` before anything builds.
 
 ## Commands
 
 ```
-./gradlew build                  # everything below: jar + all gates + all test lanes
-./gradlew check                  # scanJar/checkSignature, build-logic unit tests, test + testUpstream + testMc1122 + testMc1710
+./gradlew build                  # RetroDFU jar, API checks and test lanes
+./gradlew check                  # animalsnifferMain, test + testUpstream + testMc1122 + testMc1710
 ./gradlew shadeDowngradedApi     # final jar -> build/libs/retrodfu-<version>.jar
-./gradlew scanJar                # jar gate only; report in build/reports/retro/scan-jar.txt
+./gradlew animalsnifferMain      # final jar API checks for both games
 ./gradlew formatDiff             # open-java-format: fix the lines in `git diff HEAD` only
-./gradlew spotlessApply          # format every own .java (root src/ + build-logic/src/, never upstream/)
+./gradlew :build-logic:check     # detekt, Spotless, plugin validation and unit tests
+./gradlew spotlessApply          # format Java and root Gradle scripts
+./gradlew :build-logic:spotlessApply  # format plugin sources, tests and Gradle scripts
 ./gradlew testMc1122             # one Java 8 lane (testMc1710; `testUpstream` = JDK 25 control)
 ./gradlew testMc1122 --tests '*RoundtripTest'    # one upstream test class in a lane
-./gradlew -p build-logic test    # ClassScanner unit tests
+./gradlew -p build-logic test    # ClassPatcher unit tests
 ./gradlew publishToMavenLocal
 ```
 
 Use the narrowest command that exercises the change while iterating (one lane, one test class);
-run `./gradlew check` before finishing.
+run `./gradlew check :build-logic:check` before finishing.
 
 ## Layout
 
-- `src/`: everything shipped in the jar — compat classes, ClassTransform transformer
-  classes/configs, licenses — plus our unit tests. Details in `src/AGENTS.md`.
+- `src/`: everything shipped in the jar — compat classes and licenses — plus our unit tests. Details in `src/AGENTS.md`.
 - `upstream/`: see Environment above. Its `src/test/java` (`CodecTests`, `RoundtripTest`) is upstream's checkout,
   compiled in place as the `upstreamTest` source set against upstream's real dependencies; every lane runs it.
-- `build-logic/`: included build providing the `retrodfu` plugin and the pipeline task types. Details in
-  `build-logic/AGENTS.md`.
-- `build.gradle.kts`: registers every pipeline task directly so inputs and outputs stay visible.
-- `environment.yaml`: Devin Cloud session blueprint — initialize installs a Temurin 25 JDK (daemon +
-  `upstream/` toolchain), inits the submodule and warms Gradle caches with a full `build`.
+- `build-logic/`: included build (Kotlin) providing the `retrodfu` plugin and the pipeline task types.
+  Details in `build-logic/AGENTS.md`.
+- `build.gradle.kts`: declares dependencies and wires the jar pipeline, API checks, test lanes,
+  Java analysis, formatting and publication.
+- `environment.yaml` initializes the Devin Cloud snapshot with Nix. The locked development shell
+  supplies Git and both JDKs for submodule setup, `:build-logic:check` and the root `build`.
+  Maintenance syncs the submodule through the same shell.
 
 ## Pipeline
 
 ```
-patchJar             ClassTransform over the upstream jar — type renames
-                       (slf4j -> log4j2) + @CRedirect retargets (newer
+patchJar             ASM over the upstream jar — type renames
+                       (slf4j -> log4j2) + static redirects (newer
                        guava/fastutil members -> GuavaCompat/FastutilCompat,
                        fixed-arity log4j calls -> varargs)
                        — repacked with our classes
                        + licenses merged in
   -> downgradeJar      JvmDG: class major 69 -> 52, JDK 9+ API calls -> stubs
   -> shadeDowngradedApi  JvmDG api stubs shaded under net/morphismmc/retrodfu/shadow/jvmdg
-  -> scanJar, checkSignature
+  -> animalsnifferMain
 ```
 
 - `patchJar` sits ahead of JvmDG's default chain rather than spliced inside it: it patches the raw upstream
-  jar (transformers read from the `transformer` source set per `dfu.transformers.json`, since the input jar
-  carries none), then
-  merges the patched jar with our classes and licenses via `from`/`copy()`, the same shape JvmDG's own
+  jar and merges the patched jar with our classes and licenses via `from`/`copy()`, the same shape JvmDG's own
   `DowngradeJar`/`ShadeJar` use. Only `downgradeJar`'s `inputFile` is overridden; `shadeDowngradedApi` keeps its
   default input and has an empty classifier, so its output is the final `retrodfu-<version>.jar`. Task names match
   their val names and carry no `retro` prefix — the whole build is retro.
 - Both test trees go through the same pipeline in directory form (`testDowngrade` = `DowngradeFiles` over the
-  `test` and `upstreamTest` outputs, then `testPatch` = `PatchFiles` over the downgraded tree with
-  `test.transformers.json`, written to `build/retrotest`), so every retro lane runs downgraded and relocated
+  `test` and `upstreamTest` outputs, then `testPatch` = `PatchFiles` over the downgraded tree,
+  written to `build/retrotest`), so every retro lane runs downgraded and relocated
   code without a jar round-trip. JvmDG stub calls resolve from the `jvmdowngrader-java-api:downgraded-8` jar on
   `retroTestRuntime` — no shading step.
-- `patchClasspath` resolves `com.mojang:datafixerupper` transitively so ClassTransform's frame computer sees the DFU
-  dependencies; the test side uses the test compile classpath plus main output instead.
 
-`@CRedirect`/rename semantics and the runtime baselines are documented in `src/AGENTS.md`; patcher internals in
+`@Stub` and `@Adapter` semantics and the runtime baselines are documented in `src/AGENTS.md`; patcher internals in
 `build-logic/AGENTS.md`.
 
-## Java formatting
+## Formatting
 
-Java code in this repository is formatted with open-java-format. It has one style and no
-options, so never lay out code by hand and never try to match the lines around your change.
+Spotless runs open-java-format for Java and ktfmt (`kotlinlangStyle`) for Kotlin sources and
+Gradle Kotlin scripts. Run the formatters after editing code and again before committing.
 
-After you change Java code, and again before you commit, run:
+For Java changes run `git add -N . && ./gradlew formatDiff`. For root Gradle scripts run
+`./gradlew spotlessApply`. For Kotlin files under `build-logic/` run `./gradlew :build-logic:spotlessApply`.
 
-```sh
-git add -N . && ./gradlew formatDiff
-```
+## Comments
+
+Code says what and how; comments say why — prefer expressive names and extracted methods first.
+
+- Javadoc on every public/protected class, method and constant: open with one sentence on the architectural
+  role, then define input boundaries, nullability, return states, thread-safety and side effects.
+  `@param`/`@return`/`@throws` in order; drop tags that add nothing.
+- Inline `//` (never `/* */` inside method bodies) for the non-obvious: business constraints, workarounds
+  and their origin, tricky algorithms, hidden side effects or perf traps.
+- Never comment what the syntax already says. Comments are code: update or delete them in the same change
+  that edits the logic they describe.
 
 ## Gates (all part of `check`)
 
-`spotlessCheck` enforces open-java-format on our Java trees (`src/**/*.java` and `build-logic/src/**/*.java`
-through the included-build wiring; `upstream/` is never a target). Style is enforced by the tool, not by
-convention — fix failures with `./gradlew formatDiff` or `spotlessApply`.
+`spotlessCheck` enforces open-java-format and ktfmt. Each build owns its formatting tasks.
+`:build-logic:detekt` analyzes the included build’s Kotlin sources and scripts. Keep `upstream/` out of both tasks.
 
-`scanJar` enforces the shipped jar's contract — allowed entry trees, class major 52, no
-slf4j/JvmDG/JDK-9+ references surviving the downgrade, and every member ref resolving on all game
-baselines and inside the jar. The rules are configured in `build.gradle.kts`'s `scanJar` block and
-documented in `build-logic/AGENTS.md`; the report goes to `build/reports/retro/scan-jar.txt`.
-
-`checkSignature` runs animal-sniffer with the java18 signature and both game dependency sets on the classpath.
+`animalsnifferMain` checks the classes in the final shaded jar against two independent signatures.
+Each combines the Java 8 API with one game's dependencies (`mc1710` or `mc1122`). Keep those jars
+off the check classpath because Animal Sniffer exempts classes it finds there.
+Reports go to `build/reports/animalsniffer/`.
 
 ## Test matrix
 
@@ -121,7 +124,7 @@ Upstream's `CodecTests` and `RoundtripTest` and our `src/test/java` compat unit 
 - `testMc1122`, `testMc1710`: both suites, downgraded and patched, against the final jar on Java 8 with each game's
   gson/guava/log4j/fastutil (the 1.7.10 lane supplies fastutil 7.1.0 itself, since the game ships none).
 
-`check` also depends on the `build-logic` unit tests.
+CI runs `:build-logic:check` separately from the root `build`.
 
 ## Upgrading upstream
 

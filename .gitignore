@@ -1,13 +1,36 @@
-### Gradle ###
-.gradle/
-/build/
-/build-logic/build/
+.gradle
+build/
+!**/src/**/build/
+.kotlin
+hs_err_pid*
+replay_pid*
+*.log
 
 ### IntelliJ IDEA ###
 .idea/
 *.iws
 *.iml
 *.ipr
+out/
+!**/src/**/out/
+
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/**/bin/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
 
 ### VS Code ###
 .vscode/
@@ -15,5 +38,13 @@
 ### Devin ###
 .devin/
 
+### Nix ###
+.direnv/
+result
+result-*
+
 ### Mac OS ###
 .DS_Store
+
+### Windows ###
+Thumbs.db

@@ -53,18 +53,17 @@ Run Gradle with JDK 25; the Java 8 toolchain the tests need is downloaded automa
 ./gradlew build
 ```
 
-The jar is written to `build/libs/retrodfu-<version>.jar`. The build also runs all checks and tests.
+The jar is written to `build/libs/retrodfu-<version>.jar`. The build runs the RetroDFU checks and tests. Run `./gradlew :build-logic:check` to verify the Gradle plugin separately.
 
 ## How it works
 
 The build runs the following steps in order:
 
-1. **`patchJar`**: applies [ClassTransform](https://github.com/Lenni0451/ClassTransform) transformers — renames slf4j's
-   types onto log4j2's and redirects newer Guava / fastutil calls to compatibility classes.
+1. **`patchJar`** uses ASM to remap SLF4J types to Log4j 2 and redirect newer Guava, fastutil and logging
+   calls to compatibility methods.
 2. **`downgradeJar`**: converts the bytecode to Java 8 and replaces JDK 9+ API calls with stubs.
 3. **`shadeDowngradedApi`**: relocates the stubs under `net.morphismmc.retrodfu.shadow.jvmdg`.
-4. **`scanJar`**: verifies that every reference in the jar resolves against the dependencies of both games.
-5. **`checkSignature`**: checks the jar against the Java 8 API using animal-sniffer.
+4. **`animalsnifferMain`** checks the final jar twice, once against Java 8 and the dependencies of Minecraft 1.7.10 and once against Java 8 and those of 1.12.2.
 
 ## License
 

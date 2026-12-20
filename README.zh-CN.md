@@ -52,18 +52,16 @@ git clone --recurse-submodules https://github.com/morphismx/RetroDFU.git
 ./gradlew build
 ```
 
-产物位于 `build/libs/retrodfu-<version>.jar`。构建过程同时会运行全部检查和测试。
+产物位于 `build/libs/retrodfu-<version>.jar`。构建时会运行 RetroDFU 的检查和测试。使用 `./gradlew :build-logic:check` 单独检查 Gradle 插件。
 
 ## 工作原理
 
 构建依次执行以下步骤：
 
-1. **`patchJar`**：应用 [ClassTransform](https://github.com/Lenni0451/ClassTransform) 变换器——将 slf4j
-   的类型重命名为 log4j2 的对应类型，并将较新的 Guava / fastutil 调用重定向到兼容类。
+1. **`patchJar`** 使用 ASM 将 SLF4J 类型映射到 Log4j 2，并将新版 Guava、fastutil 和日志 API 调用重定向到兼容方法。
 2. **`downgradeJar`**：将字节码转换为 Java 8，并将 JDK 9+ 的 API 调用替换为桩代码。
 3. **`shadeDowngradedApi`**：将桩代码重定位到 `net.morphismmc.retrodfu.shadow.jvmdg`。
-4. **`scanJar`**：验证 jar 中的所有引用在两个游戏版本的依赖上均可解析。
-5. **`checkSignature`**：使用 animal-sniffer 对照 Java 8 API 检查 jar。
+4. **`animalsnifferMain`** 分别对照 Java 8 与 Minecraft 1.7.10、1.12.2 各自的依赖检查最终 jar 的 API 引用。
 
 ## 许可证
 

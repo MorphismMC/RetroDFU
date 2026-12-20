@@ -1,14 +1,17 @@
 [versions]
+jspecify = "1.0.0"
+errorprone = "2.53.0"
+errorpronePlugin = "5.2.0"
+nullaway = "0.14.4"
 asm = "9.11.1"
-classtransform = "1.15.1"
 jvmdg = "2.0.1"
 spotless = "8.10.2"
+ktfmt = "0.64"
+detekt = "2.0.0-alpha.7"
 openjavaformat = "21.0.2"
-animalSniffer = "1.29"
+animalsniffer = "2.0.1"
 java18Signature = "1.0"
 junit = "4.13.2"
-hamcrest = "3.0"
-gson = "2.11.0"
 slf4j = "2.0.9" # slf4j-simple for the JDK-native test lane only
 
 mc1710-gson = "2.2.4"
@@ -20,19 +23,18 @@ mc1122-log4j = "2.8.1"
 mc1122-fastutil = "7.1.0" # 1.12.2 ships it; 1.7.10 ships none — the floor downstreams must supply
 
 [libraries]
+jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
+errorprone = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
+nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
+
 asm = { module = "org.ow2.asm:asm", version.ref = "asm" }
 asm-commons = { module = "org.ow2.asm:asm-commons", version.ref = "asm" }
-classtransform-core = { module = "net.lenni0451.classtransform:core", version.ref = "classtransform" }
-classtransform-additionalclassprovider = { module = "net.lenni0451.classtransform:additionalclassprovider", version.ref = "classtransform" }
 
 jvmdg-java-api = { module = "xyz.wagyourtail.jvmdowngrader:jvmdowngrader-java-api", version.ref = "jvmdg" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
-hamcrest = { module = "org.hamcrest:hamcrest", version.ref = "hamcrest" }
-gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 
-animalSniffer = { module = "org.codehaus.mojo:animal-sniffer", version.ref = "animalSniffer" }
 java18Signature = { module = "org.codehaus.mojo.signature:java18", version.ref = "java18Signature" }
 
 mc1710-gson = { module = "com.google.code.gson:gson", version.ref = "mc1710-gson" }
@@ -47,6 +49,9 @@ mc1122-log4j-core = { module = "org.apache.logging.log4j:log4j-core", version.re
 mc1122-fastutil = { module = "it.unimi.dsi:fastutil", version.ref = "mc1122-fastutil" }
 
 [plugins]
+animalsniffer = { id = "ru.vyarus.animalsniffer", version.ref = "animalsniffer" }
 jvmdg = { id = "xyz.wagyourtail.jvmdowngrader", version.ref = "jvmdg" }
+errorprone = { id = "net.ltgt.errorprone", version.ref = "errorpronePlugin" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 openjavaformat = { id = "dev.openjavaformat.java-format", version.ref = "openjavaformat" }
