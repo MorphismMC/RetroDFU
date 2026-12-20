@@ -35,9 +35,9 @@ RetroDFU requires Java 8 or later and uses the libraries bundled with Minecraft.
 
 ## How it works
 
-RetroDFU uses ASM to redirect SLF4J calls to Log4j 2 and adapt DFU to older versions of Guava and fastutil.
-[JvmDowngrader](https://github.com/unimined/JvmDowngrader) converts the resulting bytecode to Java 8.
-[Animal Sniffer](https://www.mojohaus.org/animal-sniffer/) verifies compatibility with Java 8 and each supported Minecraft version's libraries.
+1. RetroDFU uses ASM to redirect SLF4J calls to Log4j 2 and adapt DFU to older versions of Guava and fastutil.
+2. [JvmDowngrader](https://github.com/unimined/JvmDowngrader) converts the resulting bytecode to Java 8.
+3. [Animal Sniffer](https://www.mojohaus.org/animal-sniffer/) verifies compatibility with Java 8 and each supported Minecraft version's libraries.
 
 ## Building from source
 
